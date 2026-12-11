@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Next.js 16 template (App Router, React 19, TypeScript 5.9) with PostgreSQL/Drizzle ORM, Better Auth, a Hono API layer, TanStack React Query, Tailwind CSS v4 + shadcn/ui, next-intl for i18n, and a Postgres-backed background job queue.
+Next.js 16 template (App Router, React 19, TypeScript 6.0) with PostgreSQL/Drizzle ORM, Better Auth, a Hono API layer, TanStack React Query, Tailwind CSS v4 + shadcn/ui, next-intl for i18n, and a Postgres-backed background job queue.
 
 ## Commands
 
@@ -32,7 +32,7 @@ pnpm db:migrate           # Apply migrations
 pnpm db:studio            # Drizzle Studio
 ```
 
-First-time setup: `fnm use` (Node pinned in `.nvmrc`) → `corepack enable && corepack prepare` → `pnpm i` → `cp .env.example .env` → `docker compose up -d postgres` → `pnpm db:generate && pnpm db:migrate`. `src/db/migrations` doesn't exist until the first `db:generate`.
+First-time setup: `fnm use` (Node pinned in `.nvmrc`) → `npm i -g corepack` (Node 25+ no longer bundles it) → `corepack enable && corepack prepare` → `pnpm i` → `cp .env.example .env` → `docker compose up -d postgres` → `pnpm db:generate && pnpm db:migrate`. `src/db/migrations` doesn't exist until the first `db:generate`.
 
 CI: `ci.yml` (PRs to `main`, skipped for drafts) calls `static-checks.yml`, which runs the same gates as `pnpm checks` plus the audit — not the build.
 
@@ -60,7 +60,7 @@ Template scaffolding meant to be copied then removed: the `example` route group 
 **API layer (Hono).** REST endpoints go through one Hono app, not per-folder Next.js route handlers:
 
 - `src/app/api/hono-app.ts` — `app` at `basePath('/api')`; mount groups with `.route('/', group)` on the chained `routes` value and export `AppType = typeof routes` (the chain is what gives the client its types)
-- `src/app/api/[[...route]]/route.ts` — adapts `app` via `hono/vercel`'s `handle`, re-exporting every verb
+- `src/app/api/[[...route]]/route.ts` — adapts `app` via `@hono/vercel`'s `handle` (Hono 5 ships runtime adapters as separate packages), re-exporting every verb
 - `src/app/api/routes/<name>/` — one group per resource: `index.ts` defines routes (`new Hono().basePath('/<name>').use(authMiddleware)…`), `handler.ts` holds handlers. Validate bodies with Zod `safeParse` inside the handler and return `{ success, data | error }` JSON.
 - `src/app/api/middleware/auth.ts` — `authMiddleware` resolves the Better Auth session and sets `userId`/`userName`/`userEmail` on the context (typed as `AuthEnv`); read via `ctx.var.userId`
 - `src/app/api/hono-client.ts` — `honoClient` (`hc<AppType>`) for end-to-end typed calls from the client, e.g. `honoClient.api.example.$get()`
@@ -74,6 +74,8 @@ Template scaffolding meant to be copied then removed: the `example` route group 
 - `getSessionOrNull()` — nullable session
 - `getValidSession()` — session or redirect to `/login`
 - `getUser()` — full `UserModel` row from the session
+
+No email provider is wired: `sendVerificationEmail`/`sendResetPassword` only `console.info` the URL, so in dev a new account is verified by opening the link from the server log. The user table is `user_entity` (`user.modelName`), and `trustedOrigins` lists only localhost — add the production origin per project.
 
 **Database** (`src/db/`): Drizzle over `node-postgres` with `casing: 'snake_case'` (define columns in camelCase, DB gets snake_case). The `Pool` is cached on `global` in development to survive hot reloads. Three Postgres schemas via `pgSchema(...)`: `auth` (`schema/auth.ts`), `app` (`schema/app.ts` — add app tables here), `jobs` (`schema/jobs.ts`). Each schema file exports `…Model`/`Insert…Model` types from `$inferSelect`/`$inferInsert`. Query functions live in `src/db/functions/` named `dbGetX`/`dbUpdateX`. New schema files must be added to the `schema` array in `src/db/drizzle.config.ts`.
 
@@ -91,7 +93,8 @@ Enqueue with `enqueueJob(type, payload, options?)` — inserts the row and `NOTI
 
 - Path alias `@/*` → `src/*`; TS strict with `noUncheckedIndexedAccess`
 - `next.config.ts` sets `typescript.ignoreBuildErrors: true`, so **`pnpm build` does not catch type errors — `pnpm types` is the real gate**
-- Env vars: validate/access through the `env` object from `@/env` (t3-oss + Zod, camelCase keys) rather than `process.env` in app code. Infrastructure-level files (`src/db/index.ts`, `src/jobs/worker.ts`, `instrumentation.ts`) intentionally read `process.env` directly to avoid the validation import at boot.
+- Security response headers live in `SECURITY_HEADERS` in `next.config.ts`, not in Traefik labels — change them there
+- Env vars: validate/access through the `env` object from `@/env` (t3-oss + Zod, camelCase keys) rather than `process.env` in app code. A new var needs both a schema entry and a `runtimeEnv` mapping (`fooBar: process.env.FOO_BAR`), plus a line in `.env.example`. Infrastructure-level files (`src/db/index.ts`, `src/jobs/worker.ts`, `instrumentation.ts`) intentionally read `process.env` directly to avoid the validation import at boot.
 - Mutations never use server actions — always a Hono endpoint invoked through `honoClient` (see the API layer above)
 - Forms: React Hook Form + Zod via `@hookform/resolvers`; submit handlers call `honoClient`, not an action
 - Styling: Tailwind v4 with CSS variables; merge classes with `cn()` from `@/utils/tailwind`. shadcn/ui components go to `src/components/ui/` (new-york style, slate base, lucide icons)

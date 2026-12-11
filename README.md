@@ -11,6 +11,7 @@ Before the application can be started, you need to install the necessary tools.
 
 ```sh
 fnm use  # set node version
+npm i -g corepack  # Node 25+ no longer bundles corepack
 corepack enable && corepack prepare  # set package manager
 pnpm i  # install dependencies
 ```

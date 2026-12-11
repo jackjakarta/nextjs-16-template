@@ -18,10 +18,9 @@
 
       "mcp__plugin_context7_context7__*"
     ],
-    "deny": ["Bash(pnpm build *)", "Bash(pnpm op:inject *)"],
-    "ask": ["Bash(psql *)", "Bash(pnpm pipeline *)", "Bash(pnpm db:migrate *)"]
+    "ask": ["Bash(pnpm db:migrate *)"]
   },
   "enabledPlugins": {
-    "context7@claude-plugins-official": true
+    "context7@anthropic-plugin-directory": true
   }
 }
