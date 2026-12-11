@@ -5,7 +5,6 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
   {
     rules: {
       '@typescript-eslint/no-unused-vars': 'error',
@@ -13,6 +12,7 @@ const eslintConfig = defineConfig([
       // 'react/no-unescaped-entities': 'off',
     },
   },
+  // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
     '.next/**',
